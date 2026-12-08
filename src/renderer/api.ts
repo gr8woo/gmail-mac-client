@@ -1,5 +1,4 @@
 import type { ActiveGoogleSurface, GmailProfile, ProfileState } from "../shared/profile";
-import type { AgentChatResponse, AgentProviderId, AgentProviderStatus, ClaudeCodeStatus } from "../shared/agent";
 import type { AppUpdateState } from "../shared/update";
 
 declare global {
@@ -18,10 +17,6 @@ declare global {
       setGmailRightInset(width: number): Promise<void>;
       refreshGmailView(): Promise<void>;
       refreshCurrentSurface(): Promise<void>;
-      getClaudeCodeStatus(): Promise<ClaudeCodeStatus>;
-      getAgentProviders(): Promise<AgentProviderStatus[]>;
-      startAgentProviderLogin(providerId: AgentProviderId): Promise<void>;
-      sendAgentMessage(providerId: AgentProviderId, message: string): Promise<AgentChatResponse>;
       checkForUpdate(): Promise<AppUpdateState>;
       installUpdate(): Promise<AppUpdateState>;
       getUpdateState(): Promise<AppUpdateState>;
@@ -46,11 +41,6 @@ export const gmailClient = {
   setGmailRightInset: (width: number) => window.gmailClient.setGmailRightInset(width),
   refreshGmailView: () => window.gmailClient.refreshGmailView(),
   refreshCurrentSurface: () => window.gmailClient.refreshCurrentSurface(),
-  getClaudeCodeStatus: () => window.gmailClient.getClaudeCodeStatus(),
-  getAgentProviders: () => window.gmailClient.getAgentProviders(),
-  startAgentProviderLogin: (providerId: AgentProviderId) => window.gmailClient.startAgentProviderLogin(providerId),
-  sendAgentMessage: (providerId: AgentProviderId, message: string) =>
-    window.gmailClient.sendAgentMessage(providerId, message),
   checkForUpdate: () => window.gmailClient.checkForUpdate(),
   installUpdate: () => window.gmailClient.installUpdate(),
   getUpdateState: () => window.gmailClient.getUpdateState(),

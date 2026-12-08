@@ -5,12 +5,8 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { getPartitionName } from "../shared/profile";
 import type { ActiveGoogleSurface } from "../shared/profile";
-import type { AgentChatResponse, AgentProviderId, AgentProviderStatus, ClaudeCodeStatus } from "../shared/agent";
-import type { GmailPageContext } from "../shared/agent";
-import { ClaudeCodeBridge, createClaudeCodeBridge } from "./claudeCodeBridge";
-import { AgentProviderRegistry, createAgentProviderRegistry } from "./agentProviderRegistry";
 import { FileProfileStore } from "./profileStore";
-import { getAppUpdater, withActiveAgentWork } from "./appUpdater";
+import { getAppUpdater } from "./appUpdater";
 
 const allowedDevServerOrigin = "http://127.0.0.1:5173";
 const profileIpcChannels = [
@@ -27,11 +23,6 @@ const profileIpcChannels = [
   "appChrome:setGmailRightInset",
   "appChrome:refreshGmailView",
   "appChrome:refreshCurrentSurface",
-  "claudeCode:getStatus",
-  "claudeCode:sendMessage",
-  "agent:getProviders",
-  "agent:startProviderLogin",
-  "agent:sendMessage",
   "appUpdate:check",
   "appUpdate:install",
   "appUpdate:state"
@@ -47,14 +38,11 @@ export interface ProfileSwitchTarget {
   setGmailViewVisible(visible: boolean): void;
   setRightInset(width: number): void;
   refreshCurrentView(): void;
-  getCurrentPageContext(): Promise<GmailPageContext | null>;
 }
 
 interface ProfileIpcRegistration {
   store: FileProfileStore;
   target: ProfileSwitchTarget;
-  claudeCodeBridge: ClaudeCodeBridge;
-  agentProviderRegistry: AgentProviderRegistry;
 }
 
 let activeRegistration: ProfileIpcRegistration | null = null;
@@ -64,19 +52,11 @@ export function createDefaultProfileStore(): FileProfileStore {
   return new FileProfileStore(join(app.getPath("userData"), "profiles.json"));
 }
 
-export function createDefaultAgentProviderRegistry(): AgentProviderRegistry {
-  return createAgentProviderRegistry(undefined, {
-    codexHome: join(app.getPath("userData"), "codex-home")
-  });
-}
-
 export function registerProfileIpc(
   store: FileProfileStore,
-  target: ProfileSwitchTarget,
-  claudeCodeBridge = createClaudeCodeBridge(),
-  agentProviderRegistry = createDefaultAgentProviderRegistry()
+  target: ProfileSwitchTarget
 ): void {
-  activeRegistration = { store, target, claudeCodeBridge, agentProviderRegistry };
+  activeRegistration = { store, target };
 
   if (registered) {
     return;
@@ -206,42 +186,6 @@ export function registerProfileIpc(
     getRegistration().target.refreshCurrentView();
   });
 
-  ipcMain.handle("claudeCode:getStatus", async (event): Promise<ClaudeCodeStatus> => {
-    assertTrustedSender(event);
-    return getRegistration().claudeCodeBridge.getStatus();
-  });
-
-  ipcMain.handle("claudeCode:sendMessage", async (event, message: unknown): Promise<AgentChatResponse> => {
-    assertTrustedSender(event);
-    const { claudeCodeBridge, target } = getRegistration();
-    const context = await target.getCurrentPageContext().catch(() => null);
-    return withActiveAgentWork(() => claudeCodeBridge.sendMessage(requireString(message, "message"), context));
-  });
-
-  ipcMain.handle("agent:getProviders", async (event): Promise<AgentProviderStatus[]> => {
-    assertTrustedSender(event);
-    return getRegistration().agentProviderRegistry.getProviders();
-  });
-
-  ipcMain.handle("agent:startProviderLogin", async (event, providerId: unknown): Promise<void> => {
-    assertTrustedSender(event);
-    await withActiveAgentWork(() => getRegistration().agentProviderRegistry.startProviderLogin(requireAgentProviderId(providerId)));
-  });
-
-  ipcMain.handle(
-    "agent:sendMessage",
-    async (event, providerId: unknown, message: unknown): Promise<AgentChatResponse> => {
-      assertTrustedSender(event);
-      const { agentProviderRegistry, target } = getRegistration();
-      const context = await target.getCurrentPageContext().catch(() => null);
-      return withActiveAgentWork(() => agentProviderRegistry.sendMessage(
-        requireAgentProviderId(providerId),
-        requireString(message, "message"),
-        context
-      ));
-    }
-  );
-
   ipcMain.handle("appUpdate:check", async (event) => {
     assertTrustedSender(event);
     return getAppUpdater().check();
@@ -314,14 +258,6 @@ function requireActiveSurface(value: unknown): ActiveGoogleSurface {
   }
 
   return { profileId, appKind };
-}
-
-function requireAgentProviderId(value: unknown): AgentProviderId {
-  if (value === "claude-code" || value === "chatgpt-codex") {
-    return value;
-  }
-
-  throw new Error("providerId must be a known AI provider");
 }
 
 function assertTrustedSender(event: IpcMainInvokeEvent): void {

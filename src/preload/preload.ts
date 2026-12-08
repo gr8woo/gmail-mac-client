@@ -1,5 +1,4 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { AgentChatResponse, AgentProviderId, AgentProviderStatus, ClaudeCodeStatus } from "../shared/agent";
 import type { ActiveGoogleSurface, GmailProfile, ProfileState } from "../shared/profile";
 import type { AppUpdateState } from "../shared/update";
 
@@ -17,10 +16,6 @@ export interface GmailClientApi {
   setGmailRightInset(width: number): Promise<void>;
   refreshGmailView(): Promise<void>;
   refreshCurrentSurface(): Promise<void>;
-  getClaudeCodeStatus(): Promise<ClaudeCodeStatus>;
-  getAgentProviders(): Promise<AgentProviderStatus[]>;
-  startAgentProviderLogin(providerId: AgentProviderId): Promise<void>;
-  sendAgentMessage(providerId: AgentProviderId, message: string): Promise<AgentChatResponse>;
   checkForUpdate(): Promise<AppUpdateState>;
   installUpdate(): Promise<AppUpdateState>;
       getUpdateState(): Promise<AppUpdateState>;
@@ -43,10 +38,6 @@ const api: GmailClientApi = {
   setGmailRightInset: (width) => ipcRenderer.invoke("appChrome:setGmailRightInset", width),
   refreshGmailView: () => ipcRenderer.invoke("appChrome:refreshGmailView"),
   refreshCurrentSurface: () => ipcRenderer.invoke("appChrome:refreshCurrentSurface"),
-  getClaudeCodeStatus: () => ipcRenderer.invoke("claudeCode:getStatus"),
-  getAgentProviders: () => ipcRenderer.invoke("agent:getProviders"),
-  startAgentProviderLogin: (providerId) => ipcRenderer.invoke("agent:startProviderLogin", providerId),
-  sendAgentMessage: (providerId, message) => ipcRenderer.invoke("agent:sendMessage", providerId, message),
   checkForUpdate: () => ipcRenderer.invoke("appUpdate:check"),
   installUpdate: () => ipcRenderer.invoke("appUpdate:install"),
   getUpdateState: () => ipcRenderer.invoke("appUpdate:state"),

@@ -32,14 +32,17 @@ test("creates a profile and shows the top profile button", async () => {
 
     await expect(window.getByRole("button", { name: "Switch to Work" })).toBeVisible();
     await window.getByRole("button", { name: "Settings" }).click();
+    await expect(window.getByRole("button", { name: "AI 연결", exact: true })).toHaveCount(0);
     await window.getByRole("switch", { name: "Enable Calendar for Work" }).click();
     await window.getByRole("button", { name: "메일로 돌아가기" }).click();
     await expect(window.getByRole("button", { name: "Switch to Work Calendar" })).toBeVisible();
+    await expect(window.getByRole("button", { name: "AI assistant", exact: true })).toHaveCount(0);
+    await expect(window.getByRole("button", { name: "Check for updates" })).toBeVisible();
+    expect(await window.evaluate(() =>
+      ["sendAgentMessage", "getAgentProviders", "startAgentProviderLogin", "getClaudeCodeStatus"]
+        .filter((key) => key in document.defaultView!.gmailClient)
+    )).toEqual([]);
 
-    await window.getByRole("button", { name: "AI assistant", exact: true }).click();
-    await expect(window.getByRole("complementary", { name: "AI assistant" })).toBeVisible();
-    await window.getByRole("button", { name: "AI assistant", exact: true }).click();
-    await expect(window.getByRole("complementary", { name: "AI assistant" })).toBeHidden();
   } finally {
     await app?.close();
     await rm(userDataDir, { force: true, recursive: true });

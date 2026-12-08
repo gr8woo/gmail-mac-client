@@ -1,7 +1,6 @@
 import { BrowserWindow, WebContentsView, shell } from "electron";
 import type { BrowserWindowConstructorOptions } from "electron";
 import type { Event, Input, Rectangle, WebContents } from "electron";
-import type { GmailPageContext } from "../shared/agent";
 import { getPartitionName } from "../shared/profile";
 import type { ActiveGoogleSurface, GoogleAppKind } from "../shared/profile";
 import { classifyNavigationUrl } from "../shared/urlPolicy";
@@ -34,41 +33,6 @@ const GOOGLE_ACCOUNT_METADATA_SCRIPT = `
   return {
     label: element?.getAttribute("aria-label") || element?.textContent || "",
     imageUrl: image?.getAttribute("src") || ""
-  };
-})()
-`;
-const GMAIL_PAGE_CONTEXT_SCRIPT = `
-(() => {
-  const text = (element) => (element?.textContent || "").replace(/\\s+/g, " ").trim();
-  const subject =
-    text(document.querySelector("h2.hP")) ||
-    text(document.querySelector('h2[data-thread-perm-id]')) ||
-    text(document.querySelector("[data-thread-id] h2")) ||
-    text(document.querySelector('div[role="main"] h2'));
-  const senderElement =
-    document.querySelector("span[email]") ||
-    document.querySelector("[email]") ||
-    document.querySelector(".gD");
-  const sender =
-    senderElement?.getAttribute("email") ||
-    senderElement?.getAttribute("name") ||
-    text(senderElement);
-  const bodyCandidates = [
-    ...document.querySelectorAll("div.a3s"),
-    ...document.querySelectorAll('div[role="main"] [dir="ltr"]')
-  ];
-  const body = bodyCandidates
-    .map((candidate) => candidate.innerText || candidate.textContent || "")
-    .map((value) => value.trim())
-    .filter(Boolean)
-    .join("\\n\\n");
-
-  return {
-    title: document.title || "",
-    url: location.href,
-    subject,
-    sender,
-    body
   };
 })()
 `;
@@ -316,17 +280,6 @@ export class GmailViewController {
     }
 
     webContents.reload();
-  }
-
-  async getCurrentPageContext(): Promise<GmailPageContext | null> {
-    const webContents = this.currentView ? getLiveWebContents(this.currentView) : null;
-
-    if (!webContents) {
-      return null;
-    }
-
-    const rawContext = (await webContents.executeJavaScript(GMAIL_PAGE_CONTEXT_SCRIPT, true)) as unknown;
-    return parseGmailPageContext(rawContext);
   }
 
   handleShortcutInput(event: Event, input: Input): boolean {
@@ -674,43 +627,6 @@ export function parseGoogleAccountMetadata(rawMetadata: unknown): GmailProfileMe
     email,
     ...(imageUrl ? { avatarUrl: imageUrl } : {})
   };
-}
-
-export function parseGmailPageContext(rawContext: unknown): GmailPageContext | null {
-  if (!rawContext || typeof rawContext !== "object") {
-    return null;
-  }
-
-  const context = rawContext as Record<string, unknown>;
-  const title = readContextString(context.title);
-  const url = readContextString(context.url);
-  const subject = readContextString(context.subject);
-  const sender = readContextString(context.sender);
-  const body = normalizeGmailBody(readContextString(context.body));
-
-  if (!title && !url && !subject && !sender && !body) {
-    return null;
-  }
-
-  return {
-    title,
-    url,
-    ...(subject ? { subject } : {}),
-    ...(sender ? { sender } : {}),
-    ...(body ? { body } : {})
-  };
-}
-
-function readContextString(value: unknown): string {
-  return typeof value === "string" ? value.trim() : "";
-}
-
-function normalizeGmailBody(value: string): string {
-  return value
-    .replace(/\r\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim()
-    .slice(0, 12000);
 }
 
 async function triggerGmailAction(

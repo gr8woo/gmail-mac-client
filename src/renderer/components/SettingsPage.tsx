@@ -1,22 +1,17 @@
 import {
   ArrowLeft,
-  Bot,
-  CheckCircle2,
   ChevronRight,
   Mail,
   Monitor,
   Moon,
   Plus,
-  RefreshCw,
   Sun,
   UserRound
 } from "lucide-react";
 import type * as React from "react";
 import { useEffect, useMemo, useState } from "react";
-import { gmailClient } from "../api";
 import { MAX_PROFILES } from "../../shared/profile";
 import type { GmailProfile } from "../../shared/profile";
-import type { AgentProviderId, AgentProviderStatus } from "../../shared/agent";
 import { cn } from "../lib/utils";
 import { Avatar, AvatarFallback, AvatarImage } from "./ui/avatar";
 import { Badge } from "./ui/badge";
@@ -26,7 +21,7 @@ import { Input } from "./ui/input";
 import { Separator } from "./ui/separator";
 import { StatusBar } from "./StatusBar";
 
-type SettingsSection = "accounts" | "theme" | "ai";
+type SettingsSection = "accounts" | "theme";
 type ThemePreference = "system" | "light" | "dark";
 
 interface SettingsPageProps {
@@ -97,15 +92,6 @@ export function SettingsPage({
             <Monitor aria-hidden="true" />
             테마
           </Button>
-          <Button
-            type="button"
-            variant={section === "ai" ? "secondary" : "ghost"}
-            aria-current={section === "ai" ? "page" : undefined}
-            onClick={() => setSection("ai")}
-          >
-            <Bot aria-hidden="true" />
-            AI 연결
-          </Button>
         </nav>
 
         {section === "accounts" ? (
@@ -118,10 +104,8 @@ export function SettingsPage({
             onSetProfileCalendarEnabled={onSetProfileCalendarEnabled}
             onDeleteProfile={onDeleteProfile}
           />
-        ) : section === "theme" ? (
-          <ThemeSettings theme={theme} onChooseTheme={chooseTheme} />
         ) : (
-          <AiConnectionSettings />
+          <ThemeSettings theme={theme} onChooseTheme={chooseTheme} />
         )}
       </div>
     </main>
@@ -389,107 +373,8 @@ function ThemeButton({ label, icon, selected, onClick }: ThemeButtonProps) {
   );
 }
 
-function AiConnectionSettings() {
-  const [providers, setProviders] = useState<AgentProviderStatus[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  async function refreshStatus() {
-    setIsLoading(true);
-    setError(null);
-
-    try {
-      setProviders(await gmailClient.getAgentProviders());
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "AI 연결 상태를 가져오지 못했습니다.");
-    } finally {
-      setIsLoading(false);
-    }
-  }
-
-  async function startLogin(providerId: AgentProviderId) {
-    setError(null);
-
-    try {
-      await gmailClient.startAgentProviderLogin(providerId);
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "로그인 창을 열지 못했습니다.");
-    }
-  }
-
-  useEffect(() => {
-    void refreshStatus();
-  }, []);
-
-  return (
-    <section className="settings-content" aria-label="AI connections" tabIndex={0}>
-      <Card>
-        <CardHeader>
-          <CardTitle>구독 서비스 연결</CardTitle>
-        </CardHeader>
-        <CardContent className="ai-connection-content">
-          {providers.map((provider) => {
-            const isConnected = provider.installed && provider.authenticated;
-            const needsInstall = !provider.installed;
-
-            return (
-              <div key={provider.id} className="ai-provider-card">
-                <div className="ai-provider-row">
-                  <div className="ai-provider-icon">
-                    <Bot aria-hidden="true" />
-                  </div>
-                  <div className="ai-provider-copy">
-                    <strong>{provider.name}</strong>
-                    <span>{provider.description}</span>
-                    {provider.version ? <span>{provider.version}</span> : null}
-                  </div>
-                  <span className={isConnected ? "ai-status ai-status-connected" : "ai-status"}>
-                    {isConnected ? <CheckCircle2 aria-hidden="true" /> : null}
-                    {isLoading ? "확인 중" : isConnected ? "연결됨" : needsInstall ? "설치 필요" : "로그인 필요"}
-                  </span>
-                </div>
-
-                <p className="ai-connection-detail">{provider.detail}</p>
-                <div className="ai-provider-actions">
-                  <code>{provider.loginCommand}</code>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={needsInstall}
-                    onClick={() => void startLogin(provider.id)}
-                  >
-                    로그인 시작
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-
-          {error ? <p role="alert" className="settings-error">{error}</p> : null}
-          <p className="ai-connection-help">
-            새 Mac에 앱을 설치한 경우 각 서비스 CLI를 설치하고 이 화면에서 로그인한 뒤 상태를 새로고침하세요.
-          </p>
-          <Button type="button" variant="outline" onClick={() => void refreshStatus()}>
-            <RefreshCw aria-hidden="true" />
-            상태 새로고침
-          </Button>
-        </CardContent>
-      </Card>
-    </section>
-  );
-}
-
 function getSettingsTitle(section: SettingsSection): string {
-  if (section === "accounts") {
-    return "계정";
-  }
-
-  if (section === "theme") {
-    return "테마";
-  }
-
-  return "AI 연결";
+  return section === "accounts" ? "계정" : "테마";
 }
 
 function getStoredThemePreference(): ThemePreference {

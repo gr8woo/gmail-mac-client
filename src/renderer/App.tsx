@@ -1,38 +1,19 @@
 import { useEffect, useState } from "react";
-import { Download, MessageCircle, RefreshCw, Settings as SettingsIcon } from "lucide-react";
+import { Download, RefreshCw, Settings as SettingsIcon } from "lucide-react";
 import { gmailClient } from "./api";
-import { AgentChatPanel } from "./components/AgentChatPanel";
-import type { ChatMessage } from "./components/AgentChatPanel";
 import { FirstRun } from "./components/FirstRun";
 import { SettingsPage } from "./components/SettingsPage";
 import { ProfileSwitcher } from "./components/ProfileSwitcher";
 import { StatusBar } from "./components/StatusBar";
 import type { ActiveGoogleSurface, ProfileState } from "../shared/profile";
-import type { AgentProviderId, AgentProviderStatus } from "../shared/agent";
 import type { AppUpdateState } from "../shared/update";
 
 const APP_BAR_HEIGHT = 44;
-const DEFAULT_AGENT_PANEL_WIDTH = 360;
-const agentPanelWidthStorageKey = "gmail-client-agent-panel-width";
-const agentProviderStorageKey = "gmail-client-agent-provider";
 type AppPage = "mail" | "settings";
 
 export function App() {
   const [state, setState] = useState<ProfileState | null>(null);
   const [page, setPage] = useState<AppPage>("mail");
-  const [isAgentPanelOpen, setIsAgentPanelOpen] = useState(false);
-  const [agentPanelWidth, setAgentPanelWidth] = useState(() => getStoredAgentPanelWidth());
-  const [agentProviders, setAgentProviders] = useState<AgentProviderStatus[]>([]);
-  const [selectedAgentProviderId, setSelectedAgentProviderId] = useState<AgentProviderId>(() =>
-    getStoredAgentProviderId()
-  );
-  const [agentMessages, setAgentMessages] = useState<ChatMessage[]>([
-    {
-      id: "welcome",
-      role: "assistant",
-      text: "연결된 AI 서비스를 선택하면 메일 작업을 도울 준비가 되어 있어요."
-    }
-  ]);
   const [updateState, setUpdateState] = useState<AppUpdateState | null>(null);
   const availableUpdate = updateState?.latestVersion && ["available", "downloading", "ready", "installing"].includes(updateState.phase) ? updateState : null;
   const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
@@ -63,18 +44,7 @@ export function App() {
     })().catch((caught) => {
       setStatus(caught instanceof Error ? caught.message : "Unable to load profiles");
     });
-    void refreshAgentProviders().catch(() => undefined);
   }, []);
-
-  useEffect(() => {
-    if (!isAgentPanelOpen) {
-      return;
-    }
-
-    void refreshAgentProviders().catch((caught) => {
-      setStatus(caught instanceof Error ? caught.message : "Unable to load AI providers");
-    });
-  }, [isAgentPanelOpen]);
 
   useEffect(() => {
     return gmailClient.onProfilesChanged(() => {
@@ -95,27 +65,12 @@ export function App() {
     void gmailClient.setGmailViewVisible(page === "mail").catch((caught) => {
       setStatus(caught instanceof Error ? caught.message : "Unable to update Gmail view");
     });
-    void gmailClient.setGmailRightInset(page === "mail" && isAgentPanelOpen ? agentPanelWidth : 0).catch((caught) => {
-      setStatus(caught instanceof Error ? caught.message : "Unable to resize Gmail view");
-    });
 
     return () => {
       void gmailClient.setChromeHeight(APP_BAR_HEIGHT).catch(() => undefined);
       void gmailClient.setGmailViewVisible(true).catch(() => undefined);
-      void gmailClient.setGmailRightInset(0).catch(() => undefined);
     };
-  }, [agentPanelWidth, isAgentPanelOpen, page, state]);
-
-  function resizeAgentPanel(width: number) {
-    setAgentPanelWidth(width);
-    localStorage.setItem(agentPanelWidthStorageKey, String(width));
-  }
-
-  async function refreshAgentProviders() {
-    const providers = await gmailClient.getAgentProviders();
-    setAgentProviders(providers);
-    selectAvailableProvider(providers);
-  }
+  }, [page, state]);
 
   async function checkForAppUpdate(options: { showStatus?: boolean; showErrors?: boolean } = {}) {
     setIsCheckingUpdate(true);
@@ -140,27 +95,6 @@ export function App() {
     } finally {
       setIsCheckingUpdate(false);
     }
-  }
-
-  function selectAvailableProvider(providers: AgentProviderStatus[]) {
-    const selectedProvider = providers.find((provider) => provider.id === selectedAgentProviderId);
-
-    if (selectedProvider?.authenticated) {
-      return;
-    }
-
-    const nextProvider = providers.find((provider) => provider.authenticated) ?? providers[0];
-
-    if (!nextProvider || nextProvider.id === selectedAgentProviderId) {
-      return;
-    }
-
-    setSelectedAgentProvider(nextProvider.id);
-  }
-
-  function setSelectedAgentProvider(providerId: AgentProviderId) {
-    setSelectedAgentProviderId(providerId);
-    localStorage.setItem(agentProviderStorageKey, providerId);
   }
 
   async function createProfile(displayName: string) {
@@ -323,49 +257,13 @@ export function App() {
         </button>
         <button
           type="button"
-          className="settings-button agent-toggle-button"
-          aria-pressed={isAgentPanelOpen}
-          onClick={() => setIsAgentPanelOpen((isOpen) => !isOpen)}
-        >
-          <MessageCircle className="settings-icon" aria-hidden="true" />
-          <span className="visually-hidden">AI assistant</span>
-        </button>
-        <button
-          type="button"
           className="settings-button"
-          onClick={() => {
-            setIsAgentPanelOpen(false);
-            setPage("settings");
-          }}
+          onClick={() => setPage("settings")}
         >
           <SettingsIcon className="settings-icon" aria-hidden="true" />
           <span className="visually-hidden">Settings</span>
         </button>
       </header>
-      {isAgentPanelOpen ? (
-        <AgentChatPanel
-          width={agentPanelWidth}
-          providers={agentProviders}
-          selectedProviderId={selectedAgentProviderId}
-          messages={agentMessages}
-          onWidthChange={resizeAgentPanel}
-          onSelectedProviderChange={setSelectedAgentProvider}
-          onMessagesChange={setAgentMessages}
-          onSendMessage={gmailClient.sendAgentMessage}
-        />
-      ) : null}
     </main>
   );
-}
-
-function getStoredAgentProviderId(): AgentProviderId {
-  const storedProviderId = localStorage.getItem(agentProviderStorageKey);
-  return storedProviderId === "chatgpt-codex" || storedProviderId === "claude-code" ? storedProviderId : "claude-code";
-}
-
-function getStoredAgentPanelWidth(): number {
-  const storedWidth = Number(localStorage.getItem(agentPanelWidthStorageKey));
-  return Number.isFinite(storedWidth) && storedWidth >= 320 && storedWidth <= 560
-    ? storedWidth
-    : DEFAULT_AGENT_PANEL_WIDTH;
 }

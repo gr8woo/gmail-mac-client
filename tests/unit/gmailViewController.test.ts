@@ -76,7 +76,6 @@ import {
   getSurfaceCacheKey,
   getWindowOpenDisposition,
   isIgnorableLoadError,
-  parseGmailPageContext,
   parseGoogleAccountMetadata
 } from "../../src/main/gmailViewController";
 
@@ -384,26 +383,6 @@ describe("parseGoogleAccountMetadata", () => {
 
   it("returns null when the Gmail page has not exposed account metadata yet", () => {
     expect(parseGoogleAccountMetadata({ label: "Google apps", imageUrl: "" })).toBeNull();
-  });
-});
-
-describe("parseGmailPageContext", () => {
-  it("normalizes the current open Gmail message context", () => {
-    expect(
-      parseGmailPageContext({
-        title: "분기 리뷰 - Gmail",
-        url: "https://mail.google.com/mail/u/0/#inbox/FMfcgz",
-        subject: "분기 리뷰",
-        sender: "boss@example.com",
-        body: "  첫 줄\n\n\n둘째 줄  "
-      })
-    ).toEqual({
-      title: "분기 리뷰 - Gmail",
-      url: "https://mail.google.com/mail/u/0/#inbox/FMfcgz",
-      subject: "분기 리뷰",
-      sender: "boss@example.com",
-      body: "첫 줄\n\n둘째 줄"
-    });
   });
 });
 

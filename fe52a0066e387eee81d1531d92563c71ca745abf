@@ -1,0 +1,28 @@
+package-lock.json
+  h_31472534e8c051 3,9
+package.json
+  h_31472534e8c051 3
+src/main/ipc.ts
+  h_31472534e8c051 9,57,59
+src/renderer/App.tsx
+  h_31472534e8c051 2,73,261
+src/renderer/components/SettingsPage.tsx
+  h_31472534e8c051 24,108,377
+src/renderer/styles.css
+  h_31472534e8c051 587
+tests/e2e/electron-smoke.spec.ts
+  h_31472534e8c051 35,39-44
+tests/renderer/App.test.tsx
+  h_31472534e8c051 318,326
+---
+{
+  "schema_version": "zax-attestation/1.2.0",
+  "base_commit_sha": "fe52a0066e387eee81d1531d92563c71ca745abf",
+  "prompts": {},
+  "humans": {
+    "h_31472534e8c051": {
+      "author": "gr8wooya@gmail.com"
+    }
+  },
+  "attribution_source": "human_fallback"
+}
